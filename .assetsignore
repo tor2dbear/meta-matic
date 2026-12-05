@@ -5,11 +5,17 @@
 # .git/ and .wrangler/ as public files.)
 /api/
 /roadmap/
+/.shared/
+/.github/
 *.md
+AGENTS.md
+CLAUDE.md
 /wrangler.jsonc
 /.assetsignore
 /.gitignore
 /.git/
 /.wrangler/
 /node_modules/
+/package.json
+/package-lock.json
 /.DS_Store
