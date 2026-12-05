@@ -9,7 +9,8 @@ How the site and the API get to production, and the merge-gated flow we want.
 | **Site** — `index.html` + `og.png`, `robots.txt`, `sitemap.xml` (repo root, no build) | root `wrangler.jsonc` (static assets) | **Cloudflare Workers Builds** — a **Workers (static assets)** project, *not* Pages | `main` → prod; other branches → preview URL |
 | **API** — `api/` Worker (Stripe + Prodigi + D1 + R2) | `api/wrangler.toml` | `wrangler deploy`, run manually | live keys; deployed by hand |
 
-There is **no GitHub Actions** in this repo — deployment is Cloudflare-native.
+Deployment is Cloudflare-native. GitHub Actions only checks: `.github/workflows/check.yml` runs the
+shared fleet checks and a dry-run deploy of both Workers on every pull request — it never deploys.
 
 The site Worker's config lives in the committed root **`wrangler.jsonc`** (`name`, `compatibility_date`,
 `preview_urls: true`, `assets.directory: "."`), with **`.assetsignore`** keeping backend source /

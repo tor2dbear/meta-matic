@@ -1,0 +1,37 @@
+name: check
+
+# The merge gate (.shared/rules/git-and-pr.md). Checks only — it never deploys and needs no
+# secrets: Workers Builds deploys the site, and the API is deployed by hand (DEPLOY.md).
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # .shared/ untouched, and the agent notes kept out of what the site serves. No changelog yet
+  # (AGENTS.md → Local deviations).
+  fleet:
+    uses: tor2dbear/shared/.github/workflows/fleet-checks.yml@v1
+    with:
+      changelog: false
+
+  # Both Workers' configs parse and their code bundles – what a broken deploy would trip on first.
+  dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Site Worker
+        run: npx --yes wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/site"
+      - name: API Worker
+        working-directory: api
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.toml --outdir "$RUNNER_TEMP/api"
