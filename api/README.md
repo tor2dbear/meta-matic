@@ -34,14 +34,14 @@ cd api
 npx wrangler login
 
 # 1) create the D1 database
-npx wrangler d1 create meta-matic-certs
+npx wrangler d1 create meta-matic-certs --config wrangler.toml
 #    -> copy the printed database_id into wrangler.toml
 
 # 2) apply the schema (remote)
-npx wrangler d1 execute meta-matic-certs --remote --file=schema.sql
+npx wrangler d1 execute meta-matic-certs --remote --file=schema.sql --config wrangler.toml
 
 # 3) deploy
-npx wrangler deploy
+npx wrangler deploy --config wrangler.toml
 ```
 
 `wrangler deploy` should print the bound resource as `env.DB (meta-matic-certs)
@@ -108,12 +108,12 @@ customer pays → `POST /stripe-webhook` (signature-verified) → Prodigi order 
    square fine-art print product and put its SKU in `wrangler.toml` → `PRODIGI_SKU`.
    Set `PRINT_CURRENCY` to your Prodigi account currency (avoids FX).
 2. **Stripe** — create an account; copy the **test** secret key (`sk_test_…`).
-3. **R2 bucket** — `npx wrangler r2 bucket create meta-matic-prints`.
+3. **R2 bucket** — `npx wrangler r2 bucket create meta-matic-prints --config wrangler.toml`.
 4. **Secrets** (sandbox/test first):
    ```bash
-   npx wrangler secret put PRODIGI_API_KEY        # your Prodigi (sandbox) key
-   npx wrangler secret put STRIPE_SECRET_KEY      # sk_test_…
-   npx wrangler deploy
+   npx wrangler secret put PRODIGI_API_KEY --config wrangler.toml        # your Prodigi (sandbox) key
+   npx wrangler secret put STRIPE_SECRET_KEY --config wrangler.toml      # sk_test_…
+   npx wrangler deploy --config wrangler.toml
    ```
 5. **Stripe webhook** — Stripe Dashboard → Developers → Webhooks → add endpoint
    `https://api.tor2dbear.com/meta-matic/stripe-webhook`, subscribed to **both**
@@ -121,8 +121,8 @@ customer pays → `POST /stripe-webhook` (signature-verified) → Prodigi order 
    (the second is what fulfils delayed methods like Klarna/SEPA once they clear).
    Copy its signing secret and:
    ```bash
-   npx wrangler secret put STRIPE_WEBHOOK_SECRET  # whsec_…
-   npx wrangler deploy
+   npx wrangler secret put STRIPE_WEBHOOK_SECRET --config wrangler.toml  # whsec_…
+   npx wrangler deploy --config wrangler.toml
    ```
 
 Once **all three** secrets are set (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
@@ -131,19 +131,19 @@ the **"🖼 Order print"** button. It stays hidden until the webhook secret is i
 deliberately, so payments are never taken before fulfilment can happen. (This means
 the button only appears after step 5 below, not step 4 — that's expected.)
 
-## Test in sandbox (no money, no fulfilment)
+## Testing
 
-`PRODIGI_BASE` defaults to `https://api.sandbox.prodigi.com` and you're on Stripe
-test keys. Certify a work → **Order print** → pick a country → pay with Stripe test
-card **4242 4242 4242 4242** (any future expiry/CVC). Stripe fires the webhook and a
-**sandbox** Prodigi order appears in your Prodigi dashboard — not charged, not
-fulfilled. Verify the address + image look right.
+`node --test "api/test/*.test.mjs"` from the repo root — no keys, no network. It runs the print
+shop against faked Stripe, Prodigi and D1, priced with the live `[vars]` in
+`wrangler.toml`: never below cost + margin, checkout charges the quote, and the webhook
+orders exactly once, only when signed and paid. CI runs it on every pull request.
 
-## Go live
-
-- `wrangler.toml`: `PRODIGI_BASE = "https://api.prodigi.com"`, confirm `PRODIGI_SKU`.
-- Re-put secrets with **live** values: Stripe `sk_live_…`, a **live** webhook's
-  `whsec_…`, and your live Prodigi key. `npx wrangler deploy`.
+**The deployed API is live** (`PRODIGI_BASE = "https://api.prodigi.com"`, live Stripe
+and Prodigi keys), and there is no sandbox Worker beside it yet
+(`roadmap/sandbox-staging.md`). Do not switch `PRODIGI_BASE` or the secrets on the live
+Worker to test: live Stripe with sandbox Prodigi charges customers for prints that
+never ship. The setup steps above are how it was taken live the first time, on test
+keys; going back to that means a separate Worker.
 
 ## Pricing (never out of pocket)
 
@@ -186,7 +186,7 @@ OSS threshold, and export handling with your accountant** — the defaults are s
   *not* a key collision (e.g. the migration hasn't run) returns `500` so Stripe keeps
   retrying rather than dropping a paid order. Buying the same work twice is two sessions
   → two orders (intended). The `print_orders` table ships in `schema.sql` — run it once
-  before deploy (`npx wrangler d1 execute meta-matic-certs --remote --file=schema.sql`).
+  before deploy (`npx wrangler d1 execute meta-matic-certs --remote --file=schema.sql --config wrangler.toml`).
   On a database that only has `certificates`, this creates `print_orders` correctly. If
   you ever created `print_orders` from an *earlier* build that lacked the `status` column,
   `CREATE TABLE IF NOT EXISTS` won't add it — run the one-line `ALTER TABLE … ADD COLUMN
