@@ -21,7 +21,7 @@ The plan lives as pucks in [`roadmap/`](roadmap/).
 **Every wrangler command in `api/` needs `--config wrangler.toml`** — `deploy`, `secret put`,
 `d1 execute`, all of them. Without it wrangler finds the root `wrangler.jsonc` and acts on the
 public *site* Worker: a `secret put` would put a Stripe key on `meta-matic`. The commands in
-`api/README.md` leave the flag out; add it when you copy one.
+`api/README.md` carry it.
 
 Order and secrets for the API:
 - **Schema first.** A change to `api/schema.sql` is applied to the remote database
@@ -37,8 +37,8 @@ Order and secrets for the API:
 - **The API handles real money, and there is no sandbox.** `api/src/printshop.js` creates
   Stripe checkouts, receives the Stripe webhook and places Prodigi orders; prices are computed so
   a print is never sold at a loss (`PRICE_*` in `api/wrangler.toml`). There is one API Worker and
-  it is live (`PRODIGI_BASE` is the live Prodigi API, the Stripe keys are live); the "Test in
-  sandbox" section of `api/README.md` is out of date, and a staging setup is a puck
+  it is live (`PRODIGI_BASE` is the live Prodigi API, the Stripe keys are live); `api/README.md`'s
+  "One-time setup" is how it was first taken live on test keys, and a staging setup is a puck
   (`roadmap/sandbox-staging.md`). Until it exists: a change to `printshop.js` or to the
   `PRICE_*`/`PRODIGI_*` vars gets a security review and is deployed only with Torbjörn's
   go-ahead, and nobody changes `PRODIGI_BASE` or the secrets on `meta-matic-api` to "test" — live
@@ -52,17 +52,23 @@ Order and secrets for the API:
 
 ## The gate
 
-`.github/workflows/check.yml` runs on every pull request: the shared fleet checks, and a dry-run
-deploy of both Workers, which catches a broken config or a script that doesn't bundle. There are
-no tests (see Local deviations); check a visual change in the branch's preview URL and show it in
-the PR.
+`.github/workflows/check.yml` runs on every pull request: the shared fleet checks, the tests, and
+a dry-run deploy of both Workers, which catches a broken config or a script that doesn't bundle.
+
+**Tests:** `node --test "api/test/*.test.mjs"` (Node's own runner, no install). They cover the print shop's
+money path through `handlePrintShop`, with Stripe, Prodigi and D1 faked and the prices taken from
+the live `[vars]` in `api/wrangler.toml`: a print is never sold below cost + margin, checkout
+charges what was quoted, and the webhook orders exactly once, only when signed and paid, and
+answers 500 (so Stripe retries) whenever an order could otherwise be dropped. A change to
+`printshop.js` comes with a test that fails without it. The page itself has no tests; check a
+visual change in the branch's preview URL and show it in the PR.
 
 ## Local deviations
 
-- **No tests** (`.shared/rules/review.md`, `.shared/rules/git-and-pr.md`): there is no test
-  suite, so "tests green twice" and "a test that fails without the fix" cannot be met. The gate's
-  dry-runs stand in for the build check; a finding is fixed and shown in the branch's preview
-  URL, and anything touching the money path waits for Torbjörn as above.
+- **Tests only for the API's money path** (`.shared/rules/review.md`): the page (`index.html`)
+  and the certificate routes have no tests, so a finding there is fixed and shown in the branch's
+  preview URL instead of with a failing test. Anything touching the money path still waits for
+  Torbjörn as above.
 - **The custom domain is set in the dashboard** (`.shared/rules/cloudflare.md`), not by
   `routes` in `wrangler.jsonc`. Leave it until the deploy is touched for another reason.
 - **No changelog or version yet** (`.shared/rules/versioning.md`): Méta-Matic has had no

@@ -22,6 +22,17 @@ jobs:
     with:
       changelog: false
 
+  # The print shop's money path (pricing, checkout, webhook) against faked Stripe, Prodigi and D1.
+  # Node's own runner, no install.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test 'api/test/*.test.mjs'
+
   # Both Workers' configs parse and their code bundles – what a broken deploy would trip on first.
   dry-run:
     runs-on: ubuntu-latest
